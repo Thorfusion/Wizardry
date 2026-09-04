@@ -358,7 +358,10 @@ public class ExtendedPlayer implements IExtendedEntityProperties {
 	* Returns the ExtendedPlayer properties for the specified player.
 	*/
 	public static final ExtendedPlayer get(EntityPlayer player){
-		return (ExtendedPlayer) player.getExtendedProperties(name);
+		if (player != null)
+			return (ExtendedPlayer) player.getExtendedProperties(name);
+
+		return null;
 	}
 	
 	/** Sends a packet to this player's client to synchronise necessary information. Only called server side. */
