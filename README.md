@@ -14,8 +14,18 @@ Use JDK 25 to launch the Gradle 9.3.1 wrapper. RetroFuturaGradle compiles the mo
 
 On Windows, run `.\gradlew.bat clean fullBuild`. The build checks the Forge JAR and its version metadata. Find the playable JAR in `build/libs/` without a `-dev` or `-sources` suffix.
 
+## Builds and releases
+
+Wizardry publishes the playable JAR and a `-dev` JAR for developers. Install only the playable JAR in your modpack. Sources stay in this GitHub repository.
+
+- [GitHub Actions](https://github.com/Thorfusion/Wizardry/actions/workflows/gradle.yml) keeps both JARs for one day. Pull requests run on GitHub-hosted runners and have no publishing credentials.
+- Branch pushes, scheduled builds and manual development builds publish to [development Maven](https://mavenfiles.thorfusion.com/dev/electroblob/wizardry/Wizardry/maven-metadata.xml). The build number is appended to the mod version.
+- [GitHub releases](https://github.com/Thorfusion/Wizardry/releases) and [release Maven](https://mavenfiles.thorfusion.com/thorfusion/electroblob/wizardry/Wizardry/maven-metadata.xml) use the version in [gradle.properties](gradle.properties). The Maven coordinates are `electroblob.wizardry:Wizardry:1.7.10-<mod_version>`.
+
+To publish, set `mod_version` and publish a GitHub release with exactly that tag. To fill a release that already exists, run [Publish release](https://github.com/Thorfusion/Wizardry/actions/workflows/maven.yml) on the `1.7.10` branch and enter the existing tag. The workflow checks the tagged source and refuses to replace conflicting release assets.
+
+Local `./gradlew publish` writes to `build/maven-repository/` by default. Actions uses the Thorfusion Reposilite secrets `MAVEN_URL`, `MAVEN_USERNAME`, `MAVEN_TOKEN`, `MAVEN_DEVREPO` and `MAVEN_REPO`. Leave the relevant repository name unset to skip its Maven upload.
+
 ## Credits and license
 
-This is a fork of [Electroblob's Wizardry](https://github.com/Electroblob77/Wizardry). The [license](LICENSE.md) permits modified forks on GitHub and requires prior written permission to distribute compiled versions or share the source outside GitHub.
-
-GitHub Actions builds and verifies the mod on pushes, pull requests and published releases. It uploads no JARs or artifacts. [release.properties](release.properties) reserves the CurseForge and Modrinth ID fields for reference only. Filling them in does not enable publication.
+This is a fork of [Electroblob's Wizardry](https://github.com/Electroblob77/Wizardry). See [LICENSE.md](LICENSE.md) for the distribution terms. This fork's workflows target GitHub and Maven for the Thorfusion modpack. They do not publish to CurseForge or Modrinth. The IDs in [release.properties](release.properties) are reserved for reference only.

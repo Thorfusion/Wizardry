@@ -1,10 +1,12 @@
 import com.gtnewhorizons.retrofuturagradle.mcp.ReobfuscatedJar
 import groovy.json.JsonSlurper
 import java.util.zip.ZipFile
+import org.gradle.authentication.http.BasicAuthentication
 
 plugins {
     id 'java-library'
     id 'idea'
+    id 'maven-publish'
     id 'com.gtnewhorizons.retrofuturagradle' version '2.0.4'
 }
 
@@ -99,4 +101,54 @@ tasks.named('check') { dependsOn verifyMod }
 tasks.register('fullBuild') {
     group = 'build'
     dependsOn tasks.named('build')
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            artifactId = 'Wizardry'
+            artifact(runtimeJar)
+            artifact(tasks.named('jar'))
+            pom {
+                name = 'Wizardry'
+                description = 'Spells and magical exploration for Minecraft 1.7.10.'
+                url = 'https://github.com/Thorfusion/Wizardry'
+                licenses {
+                    license {
+                        name = 'Wizardry license'
+                        url = 'https://github.com/Thorfusion/Wizardry/blob/1.7.10/LICENSE.md'
+                    }
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'thorfusion'
+            if (System.getenv('MAVEN_PUBLISH') == 'true') {
+                def required = { String key ->
+                    def value = System.getenv(key)?.trim()
+                    if (!value) throw new GradleException("Missing ${key} for remote publishing")
+                    value
+                }
+                def endpoint = required('MAVEN_URL').replaceAll('/+$', '')
+                def repository = required('MAVEN_REPO').replaceAll('^/+|/+$', '')
+                if (!endpoint.startsWith('https://') || !repository) {
+                    throw new GradleException('Set an HTTPS Maven URL and a repository name')
+                }
+                url = uri("${endpoint}/${repository}")
+                credentials {
+                    username = required('MAVEN_USERNAME')
+                    password = required('MAVEN_PASSWORD')
+                }
+                authentication { basic(BasicAuthentication) }
+            } else {
+                url = layout.buildDirectory.dir('maven-repository')
+            }
+        }
+    }
+}
+
+tasks.withType(PublishToMavenRepository).configureEach {
+    dependsOn verifyMod
 }

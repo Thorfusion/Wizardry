@@ -1,4 +1,4 @@
-name: Build and verify
+name: Build and publish development builds
 
 on:
   push:
@@ -9,8 +9,6 @@ on:
   schedule:
     - cron: '0 12 1 * *'
   workflow_dispatch:
-  release:
-    types: [published]
 
 permissions:
   contents: read
@@ -28,7 +26,7 @@ jobs:
     runs-on: ${{ needs.select-runner.outputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 60
     env:
-      BUILD_VER: ${{ github.event_name != 'release' && github.run_number || '' }}
+      BUILD_VER: ${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.run_number) || github.run_number }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,8 +41,31 @@ jobs:
             25
 
       - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: true
 
       - name: Build and verify the Forge JAR
         run: ./gradlew --no-daemon --stacktrace clean fullBuild
+
+      - name: Keep the verified JARs for one day
+        uses: actions/upload-artifact@v7
+        with:
+          name: Wizardry-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Publish a development build to Reposilite
+        if: github.event_name != 'pull_request' && github.repository == 'Thorfusion/Wizardry'
+        shell: bash
+        env:
+          MAVEN_PUBLISH: 'true'
+          MAVEN_URL: ${{ secrets.MAVEN_URL }}
+          MAVEN_REPO: ${{ secrets.MAVEN_DEVREPO }}
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_TOKEN }}
+        run: |
+          if [[ -z "$MAVEN_REPO" ]]; then
+            echo '::notice::MAVEN_DEVREPO is unset. Skipping Maven publication.'
+            exit 0
+          fi
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace publish

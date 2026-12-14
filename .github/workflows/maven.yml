@@ -1,0 +1,129 @@
+name: Publish release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing published GitHub release tag matching mod_version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wizardry-release-${{ github.event.release.tag_name || inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  select-runner:
+    if: github.repository == 'Thorfusion/Wizardry'
+    permissions:
+      actions: write
+    uses: ./.github/workflows/select-runner.yml
+
+  build:
+    needs: select-runner
+    if: ${{ !cancelled() && github.repository == 'Thorfusion/Wizardry' }}
+    runs-on: ${{ needs.select-runner.outputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+      BUILD_VER: ''
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install the Minecraft and Gradle JDKs
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Check the version and tagged source
+        id: release
+        shell: bash
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
+          mc=$(sed -n 's/^minecraft_version=//p' gradle.properties | tr -d '\r')
+          if [[ "$mc" != 1.7.10 || ! "$version" =~ ^[0-9][a-zA-Z0-9._-]*$ || "$RELEASE_TAG" != "$version" ]]; then
+            echo '::error::The release tag must match mod_version for Minecraft 1.7.10.'
+            exit 1
+          fi
+
+          # Allow a publishing fix to fill an existing release without changing its source or dependencies.
+          tag_commit=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          if ! git diff --quiet "$tag_commit" HEAD -- . ':(exclude).github/**' ':(exclude)README.md' \
+              ':(exclude)build.gradle' ':(exclude)release.properties'; then
+            echo '::error::The checked-out mod differs from the release tag.'
+            exit 1
+          fi
+          echo "prefix=Wizardry-$mc-$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build and verify the release
+        run: ./gradlew --no-daemon --stacktrace clean fullBuild
+
+      - name: Keep the verified JARs for one day
+        uses: actions/upload-artifact@v7
+        with:
+          name: Wizardry-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Attach the runtime and development JARs to the existing release
+        uses: actions/github-script@v9
+        env:
+          PREFIX: ${{ steps.release.outputs.prefix }}
+        with:
+          script: |
+            const fs = require('node:fs')
+            const { createHash } = require('node:crypto')
+            const { data: release } = await github.rest.repos.getReleaseByTag({
+              ...context.repo, tag: process.env.RELEASE_TAG
+            })
+            if (release.draft || release.tag_name !== process.env.RELEASE_TAG) {
+              throw new Error('Select an existing published Wizardry release.')
+            }
+            for (const suffix of ['.jar', '-dev.jar']) {
+              const name = process.env.PREFIX + suffix
+              const data = fs.readFileSync('build/libs/' + name)
+              const existing = release.assets.find(asset => asset.name === name)
+              if (existing) {
+                const digest = 'sha256:' + createHash('sha256').update(data).digest('hex')
+                if (existing.digest !== digest) throw new Error('Refusing to replace ' + name)
+                core.info(name + ' already matches this build.')
+                continue
+              }
+              await github.rest.repos.uploadReleaseAsset({
+                ...context.repo, release_id: release.id, name, data,
+                headers: { 'content-type': 'application/java-archive', 'content-length': data.length }
+              })
+            }
+
+      - name: Publish the release to Reposilite
+        shell: bash
+        env:
+          MAVEN_PUBLISH: 'true'
+          MAVEN_URL: ${{ secrets.MAVEN_URL }}
+          MAVEN_REPO: ${{ secrets.MAVEN_REPO }}
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_TOKEN }}
+        run: |
+          if [[ -z "$MAVEN_REPO" ]]; then
+            echo '::notice::MAVEN_REPO is unset. Skipping Maven publication.'
+            exit 0
+          fi
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace publish
