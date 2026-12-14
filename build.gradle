@@ -1,137 +1,102 @@
-buildscript {
-    repositories {
-        maven {
-            name 'central'
-            url 'https://maven.thorfusion.com/artifactory/central/'
-        }
-    }
-    dependencies {
-        classpath('com.anatawa12.forge:ForgeGradle:1.2-1.1.+') {
-            changing = true
-        }
-        classpath "org.jfrog.buildinfo:build-info-extractor-gradle:4.33.1"
-    }
-}
+import com.gtnewhorizons.retrofuturagradle.mcp.ReobfuscatedJar
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
 
 plugins {
     id 'java-library'
+    id 'idea'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.4'
 }
 
+defaultTasks 'fullBuild'
+
+def suffix = providers.environmentVariable('BUILD_VER').getOrElse('').trim()
+def modVersion = suffix ? "${mod_version}-${suffix}" : mod_version
+group = 'electroblob.wizardry'
+version = "${minecraft_version}-${modVersion}"
+base.archivesName = 'Wizardry'
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(8)
+}
+
+idea.module.inheritOutputDirs = true
 
 repositories {
+    mavenCentral()
     maven {
-        name 'central'
-        url 'https://maven.thorfusion.com/artifactory/central/'
+        name = 'GTNH'
+        url = uri('https://nexus.gtnewhorizons.com/repository/public/')
+        content { includeGroup 'com.gtnewhorizons' }
     }
-
-}
-
-apply plugin: 'forge'
-apply plugin: 'idea'
-apply plugin: "com.jfrog.artifactory"
-apply plugin: "maven-publish"
-apply plugin: "maven"
-
-// Define properties file
-ext.configFile = file "build.properties"
-
-configFile.withReader {
-    // Load config. It shall from now be referenced as simply config or project.config
-    def prop = new Properties()
-    prop.load(it)
-    project.ext.config = new ConfigSlurper().parse prop
-}
-
-version = "${config.minecraft_version}-${config.mod_version}"
-group = "electroblob.wizardry" // http://maven.apache.org/guides/mini/guide-naming-conventions.html
-archivesBaseName = "Wizardry"
-sourceCompatibility = '1.8'
-targetCompatibility = '1.8'
-
-minecraft {
-    version = config.minecraft_version + "-" + config.forge_version
-    replaceIn "electroblob/wizardry/Wizardry.java"
-    replace "GRADLE_MODVERSION", config.mod_version
-}
-
-task deobfJar(type: Jar) { // Generate deobfuscated
-    from sourceSets.main.output
-    classifier = 'deobf'
-}
-task sourceJar(type: Jar) { // Generate sources
-    from sourceSets.main.allSource
-    classifier = 'sources'
-}
-tasks.build.dependsOn('sourceJar', 'deobfJar')
-artifacts {
-    archives deobfJar
-    archives sourceJar
-    archives jar
+    maven {
+        name = 'CodeChicken'
+        url = uri('https://maven.covers1624.net/')
+        content { includeGroup 'codechicken' }
+    }
 }
 
 dependencies {
-    implementation "codechicken:NotEnoughItems:1.7.10-1.0.5.120:dev"
+    compileOnly "codechicken:NotEnoughItems:${nei_version}:dev"
+    compileOnly files('libs/Et_Futurum_Requiem-2.6.0-dev-nomixin.jar', 'libs/antiqueatlas-1.7.10-4.2.10-deobf.jar')
 }
 
-processResources
-        {
-            duplicatesStrategy = 'include'
-            // this will ensure that this task is redone when the versions change.
-            inputs.property "version", config.mod_version
-            inputs.property "mcversion", config.minecraft_version
+minecraft {
+    mcVersion.set(minecraft_version)
+    mcpMappingChannel.set('stable')
+    mcpMappingVersion.set('12')
+    injectedTags.put('GRADLE_MODVERSION', modVersion)
+    tagReplacementFiles.add('Wizardry.java')
+}
 
-            // replace stuff in mcmod.info, nothing else
-            from(sourceSets.main.resources.srcDirs) {
-                include 'mcmod.info'
-
-                // replace version and mcversion
-                expand 'version': config.mod_version, 'mcversion': config.minecraft_version
-            }
-            from('src/main') {
-                include '*.info'
-                expand 'version': config.mod_version, 'mc_version': config.minecraft_version, 'fmp_version': config.FMP_version
-            }
-
-            // copy everything else, thats not the mcmod.info
-            from(sourceSets.main.resources.srcDirs) {
-                exclude 'mcmod.info'
-            }
-        }
-
-artifactory {
-    contextUrl = System.getenv("MAVEN_URL")
-    publish {
-        repository {
-            repoKey = 'thorfusion'
-            username = System.getenv("MAVEN_USERNAME")
-            password = System.getenv("MAVEN_PASSWORD")
-            maven = true
-        }
-        defaults {
-            publications('mavenJava')
-        }
-        publishBuildInfo = false
-        publishArtifacts = true
-        publishPom = true
-    }
-    resolve {
-        repository {
-            repoKey = 'central'
-            username = System.getenv("MAVEN_USERNAME")
-            password = System.getenv("MAVEN_PASSWORD")
-            maven = true
-
-        }
+tasks.named('processResources') {
+    inputs.property('modVersion', modVersion)
+    inputs.property('minecraftVersion', minecraft_version)
+    filesMatching('mcmod.info') {
+        expand(version: modVersion, mcversion: minecraft_version)
     }
 }
 
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            from components.java
-            components.java.withVariantsFromConfiguration(configurations.runtimeElements) {
-                skip()
+tasks.withType(Jar).configureEach {
+    manifest.attributes(
+        'Implementation-Version': modVersion,
+        'Source-Repository': 'https://github.com/Thorfusion/Wizardry'
+    )
+}
+
+def notices = copySpec {
+    into 'META-INF'
+    from(['LICENSE.md'])
+}
+tasks.named('jar') { with notices }
+
+// RetroFuturaGradle's normal jar is deobfuscated. Players need reobfJar.
+def runtimeJar = tasks.named('reobfJar', ReobfuscatedJar)
+def verifyMod = tasks.register('verifyMod') {
+    group = 'verification'
+    dependsOn runtimeJar
+    inputs.file(runtimeJar.flatMap { it.archiveFile })
+    doLast {
+        def file = runtimeJar.get().archiveFile.get().asFile
+        new ZipFile(file).withCloseable { zip ->
+            def mainClass = zip.getEntry('electroblob/wizardry/Wizardry.class')
+            def info = zip.getEntry('mcmod.info')
+            if (!mainClass || !info || !zip.getEntry('META-INF/LICENSE.md')) {
+                throw new GradleException("Missing mod class, metadata or license in ${file.name}")
+            }
+            def metadata = new JsonSlurper().parse(zip.getInputStream(info))[0]
+            def bytecode = new String(zip.getInputStream(mainClass).bytes, 'ISO-8859-1')
+            if (metadata.modid != 'wizardry' || metadata.version != modVersion ||
+                    metadata.mcversion != minecraft_version || !bytecode.contains(modVersion) ||
+                    bytecode.contains('GRADLE_MODVERSION')) {
+                throw new GradleException("Unexpected mod ID or version in ${file.name}")
             }
         }
     }
+}
+
+tasks.named('check') { dependsOn verifyMod }
+tasks.register('fullBuild') {
+    group = 'build'
+    dependsOn tasks.named('build')
 }

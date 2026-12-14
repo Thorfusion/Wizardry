@@ -1,12 +1,21 @@
-# Wizardry &nbsp;[![Curseforge](http://cf.way2muchnoise.eu/full_electroblobs-wizardry_downloads.svg)](https://minecraft.curseforge.com/projects/electroblobs-wizardry) [![Curseforge](http://cf.way2muchnoise.eu/versions/For%20MC_electroblobs-wizardry_all.svg)](https://minecraft.curseforge.com/projects/electroblobs-wizardry) [![Discord](https://img.shields.io/discord/417798297265242145.svg?colorB=7289DA&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHYAAABWAgMAAABnZYq0AAAACVBMVEUAAB38%2FPz%2F%2F%2F%2Bm8P%2F9AAAAAXRSTlMAQObYZgAAAAFiS0dEAIgFHUgAAAAJcEhZcwAACxMAAAsTAQCanBgAAAAHdElNRQfhBxwQJhxy2iqrAAABoElEQVRIx7WWzdGEIAyGgcMeKMESrMJ6rILZCiiBg4eYKr%2Fd1ZAfgXFm98sJfAyGNwno3G9sLucgYGpQ4OGVRxQTREMDZjF7ILSWjoiHo1n%2BE03Aw8p7CNY5IhkYd%2F%2F6MtO3f8BNhR1QWnarCH4tr6myl0cWgUVNcfMcXACP1hKrGMt8wcAyxide7Ymcgqale7hN6846uJCkQxw6GG7h2MH4Czz3cLqD1zHu0VOXMfZjHLoYvsdd0Q7ZvsOkafJ1P4QXxrWFd14wMc60h8JKCbyQvImzlFjyGoZTKzohwWR2UzSONHhYXBQOaKKsySsahwGGDnb%2FiYPJw22sCqzirSULYy1qtHhXGbtgrM0oagBV4XiTJok3GoLoDNH8ooTmBm7ZMsbpFzi2bgPGoXWXME6XT%2BRJ4GLddxJ4PpQy7tmfoU2HPN6cKg%2BledKHBKlF8oNSt5w5g5o8eXhu1IOlpl5kGerDxIVT%2BztzKepulD8utXqpChamkzzuo7xYGk%2FkpSYuviLXun5bzdRf0Krejzqyz7Z3p0I1v2d6HmA07dofmS48njAiuMgAAAAASUVORK5CYII%3D)](https://discord.gg/MTmMzMv)
+# Electroblob's Wizardry
 
-![Image not found](https://media-elerium.cursecdn.com/attachments/203/387/banner7.png)
+Find spell books, equip a wand and discover new spells as you explore. This Thorfusion fork maintains Electroblob's Wizardry for Forge 1.7.10 and adds deepslate crystal ore support for Et Futurum Requiem.
 
-Source code for Electroblob's Wizardry, a Minecraft mod currently for versions 1.7.10, 1.10.2, 1.11.2, and 1.12.2. Wizardry adds an RPG-style system of magic spells to Minecraft with the aim of being as playable as possible. No crazy constructs, no perk trees, no complex recipes - simply find spell books, cast spells, and master the arcane!
+For the author's published builds, visit [Electroblob's Wizardry on CurseForge](https://www.curseforge.com/minecraft/mc-mods/electroblobs-wizardry). For development, see the [contribution guide](guide_for_contributing.md) and [credits](CREDITS.md).
 
-Please read the [guide for contributing](guide_for_contributing.md) before submitting an issue or a PR.
+## Build from source
 
-<b>Links</b>
+Use JDK 25 to launch the Gradle 9.3.1 wrapper. RetroFuturaGradle compiles the mod with a Java 8 toolchain. The first build needs internet access to resolve dependencies.
 
-CurseForge: https://minecraft.curseforge.com/projects/electroblobs-wizardry<br>
-Minecraft Forum thread: http://www.minecraftforum.net/forums/mapping-and-modding-java-edition/minecraft-mods/2818029-electroblobs-wizardry-the-expandable-rpg-magic-mod
+```sh
+./gradlew clean fullBuild
+```
+
+On Windows, run `.\gradlew.bat clean fullBuild`. The build checks the Forge JAR and its version metadata. Find the playable JAR in `build/libs/` without a `-dev` or `-sources` suffix.
+
+## Credits and license
+
+This is a fork of [Electroblob's Wizardry](https://github.com/Electroblob77/Wizardry). The [license](LICENSE.md) permits modified forks on GitHub and requires prior written permission to distribute compiled versions or share the source outside GitHub.
+
+GitHub Actions builds and verifies the mod on pushes, pull requests and published releases. It uploads no JARs or artifacts. [release.properties](release.properties) reserves the CurseForge and Modrinth ID fields for reference only. Filling them in does not enable publication.
