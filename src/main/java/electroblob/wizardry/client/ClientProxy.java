@@ -454,34 +454,31 @@ public class ClientProxy extends CommonProxy {
 	}
 	
 	@Override
-	public int getConjuredItemDisplayDamage(ItemStack stack){
-		
-		if(stack.getItem() instanceof ItemSpectralSword){
-			ExtendedPlayer properties = ExtendedPlayer.get(Minecraft.getMinecraft().thePlayer);
-			return stack.getItemDamage() + properties.conjuredSwordDuration;
-			
-		}else if(stack.getItem() instanceof ItemSpectralPickaxe){
-			ExtendedPlayer properties = ExtendedPlayer.get(Minecraft.getMinecraft().thePlayer);
-			return stack.getItemDamage() + properties.conjuredPickaxeDuration;
-			
-		}else if(stack.getItem() instanceof ItemSpectralBow){
-			ExtendedPlayer properties = ExtendedPlayer.get(Minecraft.getMinecraft().thePlayer);
-			return stack.getItemDamage() + properties.conjuredBowDuration;
-			
-		}else if(stack.getItem() instanceof ItemSpectralArmour){
-			ExtendedPlayer properties = ExtendedPlayer.get(Minecraft.getMinecraft().thePlayer);
-			return stack.getItemDamage() + properties.conjuredArmourDuration;
-			
-		}else if(stack.getItem() instanceof ItemFlamingAxe){
-			ExtendedPlayer properties = ExtendedPlayer.get(Minecraft.getMinecraft().thePlayer);
-			return stack.getItemDamage() + properties.flamingAxeDuration;
-			
-		}else if(stack.getItem() instanceof ItemFrostAxe){
-			ExtendedPlayer properties = ExtendedPlayer.get(Minecraft.getMinecraft().thePlayer);
-			return stack.getItemDamage() + properties.frostAxeDuration;
+	public int getConjuredItemDisplayDamage(ItemStack stack) {
+		if (stack == null || stack.getItem() == null) {
+			return 0;
 		}
-		
-		return 0;
+
+		ExtendedPlayer properties = ExtendedPlayer.get(Minecraft.getMinecraft().thePlayer);
+		int duration = 0;
+
+		if (properties != null) {
+			if (stack.getItem() instanceof ItemSpectralSword) {
+				duration = properties.conjuredSwordDuration;
+			} else if (stack.getItem() instanceof ItemSpectralPickaxe) {
+				duration = properties.conjuredPickaxeDuration;
+			} else if (stack.getItem() instanceof ItemSpectralBow) {
+				duration = properties.conjuredBowDuration;
+			} else if (stack.getItem() instanceof ItemSpectralArmour) {
+				duration = properties.conjuredArmourDuration;
+			} else if (stack.getItem() instanceof ItemFlamingAxe) {
+				duration = properties.flamingAxeDuration;
+			} else if (stack.getItem() instanceof ItemFrostAxe) {
+				duration = properties.frostAxeDuration;
+			}
+		}
+
+		return stack.getItemDamage() + duration;
 	}
 	
 	@Override
